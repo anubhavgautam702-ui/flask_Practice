@@ -1,3 +1,5 @@
+import os
+os.environ["MONGO_URI"] = "mongodb://127.0.0.1:27017/test_student_db"
 import pytest
 from app import app, mongo
 from bson.objectid import ObjectId
