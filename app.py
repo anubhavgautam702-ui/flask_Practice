@@ -1,70 +1,73 @@
-from flask import Flask, render_template, request, redirect, url_for
-from flask_pymongo import PyMongo
-from bson.objectid import ObjectId
-from dotenv import load_dotenv
-import certifi
+"""Flask Student Registration application."""
+
 import os
 
-# Load env vars
+from bson.objectid import ObjectId
+from dotenv import load_dotenv
+from flask import Flask, redirect, render_template, request, url_for
+from flask_pymongo import PyMongo
+
 load_dotenv()
 
 app = Flask(__name__)
 app.config["MONGO_URI"] = os.getenv("MONGO_URI")
 app.secret_key = os.getenv("SECRET_KEY")
 
-# Use certifi CA bundle explicitly for cross-platform TLS reliability
-# (notably fixes common macOS certificate verification failures).
 mongo = PyMongo(app)
 
-# Health check
-@app.route('/health')
+
+@app.route("/health")
 def health():
+    """Return application health status."""
     return {"status": "healthy"}, 200
 
-# Home page -> list students
-@app.route('/')
+
+@app.route("/")
 def index():
+    """Display all registered students."""
     students = mongo.db.students.find()
-    return render_template('index.html', students=students)
+    return render_template("index.html", students=students)
 
-# Add student
-@app.route('/add', methods=['GET', 'POST'])
+
+@app.route("/add", methods=["GET", "POST"])
 def add_student():
-    if request.method == 'POST':
-        name = request.form['name']
-        email = request.form['email']
-        course = request.form['course']
-        mongo.db.students.insert_one({
-            "name": name,
-            "email": email,
-            "course": course
-        })
-        return redirect(url_for('index'))
-    return render_template('add_student.html')
+    """Add a new student."""
+    if request.method == "POST":
+        name = request.form["name"]
+        email = request.form["email"]
+        course = request.form["course"]
+        mongo.db.students.insert_one({"name": name, "email": email, "course": course})
+        return redirect(url_for("index"))
+    return render_template("add_student.html")
 
-# Update student
-@app.route('/update/<student_id>', methods=['GET', 'POST'])
+
+@app.route("/update/<student_id>", methods=["GET", "POST"])
 def update_student(student_id):
+    """Update an existing student."""
     student = mongo.db.students.find_one({"_id": ObjectId(student_id)})
-    if request.method == 'POST':
-        new_name = request.form['name']
-        new_email = request.form['email']
-        new_course = request.form['course']
+    if request.method == "POST":
+        new_name = request.form["name"]
+        new_email = request.form["email"]
+        new_course = request.form["course"]
         mongo.db.students.update_one(
             {"_id": ObjectId(student_id)},
-            {"$set": {"name": new_name, "email": new_email, "course": new_course}}
+            {"$set": {"name": new_name, "email": new_email, "course": new_course}},
         )
-        return redirect(url_for('index'))
-    return render_template('update_student.html', student=student)
+        return redirect(url_for("index"))
+    return render_template("update_student.html", student=student)
 
 
-# Delete student
-@app.route('/delete/<student_id>')
+@app.route("/delete/<student_id>")
 def delete_student(student_id):
+    """Delete a student."""
     mongo.db.students.delete_one({"_id": ObjectId(student_id)})
-    return redirect(url_for('index'))
-
-if __name__ == '__main__':
-    app.run(host="0.0.0.0", debug=True, port=5000)
+    return redirect(url_for("index"))
 
 
+if __name__ == "__main__":
+    # Binding all interfaces is required for Docker port publishing.
+    app.run(
+        host="0.0.0.0",  # nosec B104
+        debug=os.getenv("FLASK_DEBUG", "false").lower() == "true",
+        port=5000,
+    )
