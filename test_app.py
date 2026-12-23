@@ -75,8 +75,3 @@ def test_delete_student(app_client):
     response = app_client.get(f"/delete/{student_id}", follow_redirects=True)
     assert response.status_code == 200
     assert b"Temp User" not in response.data
-
-
-def test_failure_notification():
-    """Temporary test to verify Jenkins failure notification."""
-    assert 1 == 2
