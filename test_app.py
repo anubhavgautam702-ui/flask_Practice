@@ -8,6 +8,7 @@ os.environ.setdefault("MONGO_URI", "mongodb://localhost:27017/test_student_db")
 
 import pytest
 from bson.objectid import ObjectId
+from pymongo.errors import ServerSelectionTimeoutError
 
 from app import app, mongo
 
@@ -75,3 +76,41 @@ def test_delete_student(app_client):
     response = app_client.get(f"/delete/{student_id}", follow_redirects=True)
     assert response.status_code == 200
     assert b"Temp User" not in response.data
+
+
+def test_health_ok(app_client):
+    """Health route returns 200 when the database is reachable."""
+    response = app_client.get("/health")
+    assert response.status_code == 200
+
+
+def test_health_database_down(app_client, monkeypatch):
+    """Health route returns 503 when the database is not reachable."""
+
+    class BrokenAdmin:
+        def command(self, *args):
+            raise ServerSelectionTimeoutError("database down")
+
+    class BrokenClient:
+        admin = BrokenAdmin()
+
+        def drop_database(self, name):
+            pass
+
+    with monkeypatch.context() as patch:
+        patch.setattr(mongo, "cx", BrokenClient())
+        response = app_client.get("/health")
+
+    assert response.status_code == 503
+
+
+def test_add_student_missing_field(app_client):
+    """Form with missing fields is rejected."""
+    response = app_client.post("/add", data={"name": "Only Name"})
+    assert response.status_code == 400
+
+
+def test_unknown_page(app_client):
+    """Unknown URL returns 404."""
+    response = app_client.get("/does-not-exist")
+    assert response.status_code == 404

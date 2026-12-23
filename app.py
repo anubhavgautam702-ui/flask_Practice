@@ -6,6 +6,7 @@ from bson.objectid import ObjectId
 from dotenv import load_dotenv
 from flask import Flask, redirect, render_template, request, url_for
 from flask_pymongo import PyMongo
+from pymongo.errors import PyMongoError
 
 load_dotenv()
 
@@ -13,13 +14,17 @@ app = Flask(__name__)
 app.config["MONGO_URI"] = os.getenv("MONGO_URI")
 app.secret_key = os.getenv("SECRET_KEY")
 
-mongo = PyMongo(app)
+mongo = PyMongo(app, serverSelectionTimeoutMS=3000)
 
 
 @app.route("/health")
 def health():
-    """Return application health status."""
-    return {"status": "healthy"}, 200
+    """Return healthy only if MongoDB is reachable."""
+    try:
+        mongo.cx.admin.command("ping")
+    except PyMongoError:
+        return {"status": "unhealthy", "database": "disconnected"}, 503
+    return {"status": "healthy", "database": "connected"}, 200
 
 
 @app.route("/")
