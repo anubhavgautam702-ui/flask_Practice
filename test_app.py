@@ -114,7 +114,3 @@ def test_unknown_page(app_client):
     """Unknown URL returns 404."""
     response = app_client.get("/does-not-exist")
     assert response.status_code == 404
-
-
-def test_fail_demo():
-    assert 1 == 2
